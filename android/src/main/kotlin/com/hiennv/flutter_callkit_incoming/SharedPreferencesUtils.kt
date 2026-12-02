@@ -110,3 +110,47 @@ fun getRawHandle(context: Context?, key: String): Int? {
     initInstance(context)
     return prefs?.getInt(key, 0)
 }
+
+// Rings ended before they were shown (App Empire fork).
+//
+// showCallkitIncoming only queues a broadcast: the ring is saved to ACTIVE_CALLS
+// later, when the receiver handles it. An endCall that lands in between used to
+// find no active ring and do nothing, and the queued broadcast then showed a ring
+// for a call that was already over. endCall now records such an id here, and the
+// receiver drops an incoming ring whose id is recorded. Both run on the main
+// thread, so one always sees the other.
+//
+// Entries expire, so an id ended for a ring that never comes is not kept forever.
+private const val CANCELLED_INCOMING_KEY = "CANCELLED_INCOMING"
+private const val CANCELLED_INCOMING_TTL_MS = 10 * 60 * 1000L
+
+private fun readCancelledIncoming(context: Context?): HashMap<String, Long> {
+    val json = getString(context, CANCELLED_INCOMING_KEY, "{}") ?: "{}"
+    return try {
+        Utils.getGsonInstance().readValue(json, object : TypeReference<HashMap<String, Long>>() {})
+    } catch (e: Exception) {
+        HashMap()
+    }
+}
+
+private fun writeCancelledIncoming(context: Context?, ids: Map<String, Long>, now: Long) {
+    val fresh = ids.filterValues { now - it < CANCELLED_INCOMING_TTL_MS }
+    putString(context, CANCELLED_INCOMING_KEY, Utils.getGsonInstance().writeValueAsString(fresh))
+}
+
+/** Remember that the ring [id] ended before it was shown. */
+fun addCancelledIncoming(context: Context?, id: String, now: Long = System.currentTimeMillis()) {
+    if (id.isEmpty()) return
+    val ids = readCancelledIncoming(context)
+    ids[id] = now
+    writeCancelledIncoming(context, ids, now)
+}
+
+/** True, once, when the ring [id] ended before it was shown. */
+fun takeCancelledIncoming(context: Context?, id: String, now: Long = System.currentTimeMillis()): Boolean {
+    if (id.isEmpty()) return false
+    val ids = readCancelledIncoming(context)
+    val at = ids.remove(id)
+    writeCancelledIncoming(context, ids, now)
+    return at != null && now - at < CANCELLED_INCOMING_TTL_MS
+}

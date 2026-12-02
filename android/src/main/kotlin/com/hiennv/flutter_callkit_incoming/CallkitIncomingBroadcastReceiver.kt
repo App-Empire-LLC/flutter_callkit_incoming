@@ -230,6 +230,12 @@ class CallkitIncomingBroadcastReceiver : BroadcastReceiver() {
         when (action) {
             "${context.packageName}.${CallkitConstants.ACTION_CALL_INCOMING}" -> {
                 try {
+                    // Ended before it got here: never show it (App Empire fork).
+                    val incomingId = Data.fromBundle(data).id
+                    if (takeCancelledIncoming(context, incomingId)) {
+                        Log.d(TAG, "incoming dropped, ended before shown id=$incomingId")
+                        return
+                    }
                     registerTelecomIncomingCall(context, data)
                     val incomingData = Data.fromBundle(data)
                     if (incomingData.isFullScreen) {

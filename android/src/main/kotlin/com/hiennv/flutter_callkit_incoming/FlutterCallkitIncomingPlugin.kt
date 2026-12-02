@@ -337,6 +337,11 @@ class FlutterCallkitIncomingPlugin : FlutterPlugin, MethodCallHandler, ActivityA
                     val calls = getDataActiveCalls(context)
                     val data = Data(call.arguments() ?: HashMap())
                     val currentCall = calls.firstOrNull { it.id == data.id }
+                    if (currentCall == null) {
+                        // Not shown yet: its broadcast may still be queued. Drop it
+                        // when it arrives (App Empire fork).
+                        addCancelledIncoming(context, data.id)
+                    }
                     if (currentCall != null && context != null) {
                         if(currentCall.isAccepted) {
                             context?.sendBroadcast(
