@@ -56,7 +56,7 @@ class CallkitConnectionService : ConnectionService() {
             return failed("Empty call id")
         }
 
-        Log.d(TAG, "onCreateIncomingConnection id=$callId caller=${data.nameCaller}")
+        Log.d(TAG, "onCreateIncomingConnection id=$callId")
 
         val connection = CallkitConnection(applicationContext, callId, callBundle).apply {
             if (data.nameCaller.isNotEmpty()) {
@@ -96,7 +96,7 @@ class CallkitConnectionService : ConnectionService() {
             return failed("Empty call id")
         }
 
-        Log.d(TAG, "onCreateOutgoingConnection id=$callId callee=${data.nameCaller}")
+        Log.d(TAG, "onCreateOutgoingConnection id=$callId")
 
         val connection = CallkitConnection(applicationContext, callId, callBundle).apply {
             if (data.nameCaller.isNotEmpty()) {
