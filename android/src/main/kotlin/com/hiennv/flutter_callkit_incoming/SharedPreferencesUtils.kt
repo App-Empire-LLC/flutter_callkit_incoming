@@ -2,7 +2,6 @@ package com.hiennv.flutter_callkit_incoming
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Log
 import com.fasterxml.jackson.core.type.TypeReference
 
 
@@ -36,7 +35,6 @@ fun addCall(context: Context?, data: Data, isAccepted: Boolean = false) {
 
 fun removeCall(context: Context?, data: Data) {
     val json = getString(context, "ACTIVE_CALLS", "[]")
-    Log.d("JSON", json!!)
     val arrayData: ArrayList<Data> = Utils.getGsonInstance()
         .readValue(json, object : TypeReference<ArrayList<Data>>() {})
     arrayData.remove(data)
@@ -111,4 +109,36 @@ fun getRawHandle(context: Context?, key: String): Int? {
     if (context == null) return null
     initInstance(context)
     return prefs?.getInt(key, 0)
+}
+
+// Rings that were ended (App Empire fork). See IncomingCancellations.
+private const val CANCELLED_INCOMING_KEY = "CANCELLED_INCOMING"
+
+private fun loadCancelledIncoming(context: Context?): IncomingCancellations {
+    val json = getString(context, CANCELLED_INCOMING_KEY, "{}") ?: "{}"
+    val ids: HashMap<String, Long> = try {
+        Utils.getGsonInstance().readValue(json, object : TypeReference<HashMap<String, Long>>() {})
+    } catch (e: Exception) {
+        HashMap()
+    }
+    return IncomingCancellations(ids)
+}
+
+private fun storeCancelledIncoming(context: Context?, c: IncomingCancellations) {
+    putString(context, CANCELLED_INCOMING_KEY, Utils.getGsonInstance().writeValueAsString(c.ids))
+}
+
+/** Record that the ring [id] ended. Called on every endCall. */
+fun addCancelledIncoming(context: Context?, id: String, now: Long = System.currentTimeMillis()) {
+    val c = loadCancelledIncoming(context)
+    c.cancel(id, now)
+    storeCancelledIncoming(context, c)
+}
+
+/** True while the ring [id] is recorded as ended. Every late show for it is dropped. */
+fun isCancelledIncoming(context: Context?, id: String, now: Long = System.currentTimeMillis()): Boolean {
+    val c = loadCancelledIncoming(context)
+    val cancelled = c.isCancelled(id, now)
+    storeCancelledIncoming(context, c)
+    return cancelled
 }
